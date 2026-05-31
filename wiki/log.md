@@ -1,6 +1,21 @@
+---
+category: wiki-concept
+updated: 2026-05-31
+tags: [plg, history, logs]
+---
 # PLG Chronological Project Log
 
 This is an append-only chronological ledger tracking major engineering steps, research document ingestions, compiler features, and visual architecture revisions.
+
+## [2026-05-31] design | Visual Gates & Compiler Refactoring
+- **Action**: Fully implemented four new advanced compilation gates (IF Gate, WEIGHT Node, TEMPLATE Node, VALIDATE Node) inside the Visual IDE canvas and Semantic Compiler, addressed 15 active functional bugs (BUG-1 to BUG-15) and 9 documentation specifications (DOC-1 to DOC-9).
+- **Details**:
+  - **Advanced Gates Canvas Integration**: Built customized, high-fidelity visual React Custom Node components (`IFNode`, `WEIGHTNode`, `TEMPLATENode`, `VALIDATENode`) in [CustomNodes.jsx](../src/components/CustomNodes.jsx) and registered them in `nodeTypes`.
+  - **Dynamic Compiler Evaluation**: Expanded the topological compiler evaluation pipeline in [semanticCompiler.js](../src/compiler/semanticCompiler.js) to compile and dynamically evaluate conditional routing branch streams (`ifGate` then/else Handles), inline weight emphasis formatting (`weightGate`), style template formatting boilers (`templateGate`), and automated lexical conflict diagnosis checklists (`validateGate`).
+  - **App Shell State Synchronizer**: Wired up sidebar Advanced Gates draggable palette buttons, reactive node properties binds (`onChangeWeight`, `onChangeTemplate`), edge-cleaning port decrement filters (BUG-12), non-hanging FileReader settle handlers (BUG-15), and synchronized compile-time validation reports in [App.jsx](../src/App.jsx).
+  - **Visual Port Compatibility**: Upgraded `isValidConnection` and edge color drawing in [PLGCanvas.jsx](../src/components/PLGCanvas.jsx) to treat the conditional `then` and `else` source handles as fully file-compatible.
+  - **Obsidian Wiki Ledger Sync**: Completely refreshed the local wiki ledger (`wiki/`) under Dataview HSL frontmatter, documented Memory Bank and Advanced Gates layouts, and verified root raw directories.
+
 
 ## [2026-05-30] refine | Implement Dynamic Multi-Domain Priority Schema & Priority Manager
 - **Action**: Conceived, styled, and built the complete **Multi-Domain Compiler Priority Selector** and **Priority Manager** dynamic sorting engine, implementing dynamic schema priority mapping, dynamic lexical/AI domain classification, dynamic deep visual briefs, and dynamic offline clarification questions catalog.
@@ -141,14 +156,14 @@ This is an append-only chronological ledger tracking major engineering steps, re
   - Setup core entry gates: [index.md](index.md) and [log.md](log.md).
   - Drafted comprehensive technical wiki guides mapping [Overview](overview.md), [Architecture](architecture.md), [Nodes](nodes.md), [Compiler](compiler.md), and [Workflows](workflows.md) to serve as a persistent, compounding knowledge vault.
 
-## [2026-05-29] release | AnswerQuestions Gate Reactive Sync Added
+## [2026-05-29] refine | AnswerQuestions Gate Reactive Sync Added
 - **Action**: Extended frontend gate reactives to synchronize Q&A context.
 - **Details**:
   - Implemented automatic sync of question arrays from `askQuestion` outputs directly down to `answerQuestions` input pins on edge state changes.
   - Resolved singleton constraint enforcing a single `fileViewer` node to guarantee execution safety and prevent duplicated stream outputs.
   - Preserved file baseline structures when Q&A parameters are unconnected.
 
-## [2026-05-29] feature | Hybrid Semantic Compiler Engine Implemented
+## [2026-05-29] design | Hybrid Semantic Compiler Engine Implemented
 - **Action**: Completed rule-based semantic parser and multi-provider AI api caller.
 - **Details**:
   - Formulated the 8 core categorization prompt dictionaries (Subject, Environment, Action, Emotion, Lighting, Style, Camera, Effects) with distinct compilation priority weights.
@@ -156,7 +171,7 @@ This is an append-only chronological ledger tracking major engineering steps, re
   - Established topological sorting sequence building functional DAG execution paths (`buildExecutionOrder`) to navigate file and prompt-converter boundaries.
   - Connected Anthropic Claude, OpenAI ChatGPT, and Google Gemini API callers using local CORS gateway proxies.
 
-## [2026-05-28] research | Core Visual Logical Circuit Design Plan
+## [2026-05-28] design | Core Visual Logical Circuit Design Plan
 - **Action**: Conceived visual logical operators mapping to classic boolean logic:
   - **AND**: Intersection compilation merging context details by sorting semantic importance.
   - **OR**: Context selection routing the highest semantically compatible option.

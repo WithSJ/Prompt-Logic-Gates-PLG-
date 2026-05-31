@@ -29,7 +29,7 @@ export const DOMAINS = {
     lang_env:      { p: 100, label: 'Language & Env', kw: ['python', 'rust', 'javascript', 'typescript', 'react', 'node', 'v18', 'compile', 'runtime'] },
     functionality: { p: 95,  label: 'Core Functionality', kw: ['function', 'method', 'class', 'api fetch', 'endpoint', 'algorithm', 'sorting', 'route'] },
     io_structure:  { p: 85,  label: 'I/O & Data Structure', kw: ['json payload', 'schema', 'parameters', 'return type', 'string', 'database', 'array'] },
-    constraints:   { p: 75,  label: 'Performance Rules', kw: ['fast', 'memory limit', 'time complexity', 'o(1)', 'no dependencies', 'lightweight'] },
+    perf_rules:    { p: 75,  label: 'Performance Rules', kw: ['fast', 'memory limit', 'time complexity', 'o(1)', 'no dependencies', 'lightweight'] },
     standards:     { p: 65,  label: 'Coding Standards', kw: ['clean code', 'modular', 'solid', 'dry', 'airbnb style', 'oop', 'functional programming'] },
     edge_cases:    { p: 55,  label: 'Edge Cases', kw: ['null pointer', 'undefined', 'exception', 'fallback', 'timeout', 'empty array'] },
     libraries:     { p: 45,  label: 'Third-Party Libs', kw: ['lodash', 'axios', 'tailwind', 'redis', 'express', 'mongoose', 'pandas', 'numpy'] },
@@ -141,7 +141,7 @@ export function contextScore(text, contextText, categories = CATEGORIES) {
 
 // Builds the topological execution order based on file and prompt-converter dependencies
 export function buildExecutionOrder(nodes, edges) {
-  const gates = nodes.filter(n => ['and', 'or', 'not', 'askQuestion', 'answerQuestions', 'promptConcat', 'promptToFile'].includes(n.type));
+  const gates = nodes.filter(n => ['and', 'or', 'not', 'askQuestion', 'answerQuestions', 'promptConcat', 'promptToFile', 'ifGate', 'weightGate', 'templateGate', 'validateGate'].includes(n.type));
   
   // Recursive function to trace upstream gate ID from any node ID along file lines
   const traceUpstreamGate = (nodeId) => {
@@ -149,7 +149,7 @@ export function buildExecutionOrder(nodes, edges) {
     if (!e) return null;
     const src = nodes.find(n => n.id === e.source);
     if (!src) return null;
-    if (['and', 'or', 'not', 'askQuestion', 'answerQuestions', 'promptConcat', 'promptToFile'].includes(src.type)) return src.id;
+    if (['and', 'or', 'not', 'askQuestion', 'answerQuestions', 'promptConcat', 'promptToFile', 'ifGate', 'weightGate', 'templateGate', 'validateGate'].includes(src.type)) return src.id;
     if (['fileViewer', 'fileToPrompt'].includes(src.type)) {
       return traceUpstreamGate(src.id);
     }
@@ -166,7 +166,7 @@ export function buildExecutionOrder(nodes, edges) {
     if (fileGate) deps.add(fileGate);
     
     // Dependency 2 & 3: Prompt inputs connected to converters, answerQuestions, or promptConcat
-    const incomingPromptEdges = edges.filter(x => x.target === g.id && (['a', 'b'].includes(x.targetHandle) || x.targetHandle.startsWith('p')));
+    const incomingPromptEdges = edges.filter(x => x.target === g.id && (['a', 'b', 'prompt', 'condition'].includes(x.targetHandle) || x.targetHandle.startsWith('p')));
     incomingPromptEdges.forEach(e => {
       const src = nodes.find(n => n.id === e.source);
       if (src) {
@@ -176,9 +176,7 @@ export function buildExecutionOrder(nodes, edges) {
         } else if (src.type === 'fileViewer') {
           const promptGate = traceUpstreamGate(src.id);
           if (promptGate) deps.add(promptGate);
-        } else if (src.type === 'answerQuestions') {
-          deps.add(src.id);
-        } else if (src.type === 'promptConcat') {
+        } else if (['answerQuestions', 'promptConcat', 'weightGate', 'ifGate', 'templateGate', 'validateGate'].includes(src.type)) {
           deps.add(src.id);
         }
       }
@@ -194,8 +192,6 @@ export function buildExecutionOrder(nodes, edges) {
         }
       }
     }
-
-
 
     dependencies[g.id] = Array.from(deps);
   });
@@ -237,7 +233,15 @@ export function getFileInput(nodes, edges, gateId, gateStates) {
     return { positive: '', negative: '' };
   }
   
-  if (['and', 'or', 'not', 'askQuestion', 'answerQuestions', 'promptToFile', 'promptConcat', 'contextMemory'].includes(sourceNode.type)) {
+  if (['and', 'or', 'not', 'askQuestion', 'answerQuestions', 'promptToFile', 'promptConcat', 'contextMemory', 'ifGate', 'weightGate', 'templateGate', 'validateGate'].includes(sourceNode.type)) {
+    if (sourceNode.type === 'ifGate') {
+      const branch = edge.sourceHandle; // 'then' or 'else'
+      const state = gateStates[sourceNode.id];
+      if (state) {
+        return state[branch] || { positive: '', negative: '' };
+      }
+      return { positive: '', negative: '' };
+    }
     return gateStates[sourceNode.id] || { positive: '', negative: '' };
   }
   
@@ -277,7 +281,7 @@ function promptInput(nodes, edges, gateId, pinId, gateStates) {
       const sourceNode = nodes.find(n => n.id === edge.source);
       if (!sourceNode) return '';
       
-      if (['and', 'or', 'not', 'answerQuestions', 'promptConcat'].includes(sourceNode.type)) {
+      if (['and', 'or', 'not', 'answerQuestions', 'promptConcat', 'weightGate', 'ifGate', 'templateGate', 'validateGate'].includes(sourceNode.type)) {
         return gateStates[sourceNode.id]?.positive || '';
       }
       
@@ -298,7 +302,7 @@ function promptInput(nodes, edges, gateId, pinId, gateStates) {
     return (gateStates[src.id]?.positive || '').trim() || null;
   }
 
-  if (src.type === 'promptConcat') {
+  if (['and', 'or', 'not', 'promptConcat', 'weightGate', 'ifGate', 'templateGate', 'validateGate'].includes(src.type)) {
     return (gateStates[src.id]?.positive || '').trim() || null;
   }
   
@@ -312,81 +316,92 @@ export async function callAI(system, user, settings) {
   const model = models[provider];
   if (!key) throw new Error(`Missing API Key for ${provider}. Please configure settings.`);
 
-  if (provider === 'anthropic') {
-    const res = await fetch('/api/anthropic/v1/messages', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        'x-api-key': key,
-        'anthropic-version': '2023-06-01',
-        'anthropic-dangerous-direct-browser-access': 'true'
-      },
-      body: JSON.stringify({
-        model,
-        max_tokens: 1024,
-        system,
-        messages: [{ role: 'user', content: user }]
-      })
-    });
-    if (!res.ok) throw new Error(await errText(res));
-    const d = await res.json();
-    return (d.content || []).filter(b => b.type === 'text').map(b => b.text).join('\n');
-  }
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 30000);
 
-  if (provider === 'openai') {
-    const res = await fetch('/api/openai/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        'Authorization': 'Bearer ' + key
-      },
-      body: JSON.stringify({
-        model,
-        messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
-        temperature: 0.2
-      })
-    });
-    if (!res.ok) throw new Error(await errText(res));
-    const d = await res.json();
-    return d.choices?.[0]?.message?.content || '';
-  }
+  try {
+    if (provider === 'anthropic') {
+      const res = await fetch('/api/anthropic/v1/messages', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-api-key': key,
+          'anthropic-version': '2023-06-01',
+          'anthropic-dangerous-direct-browser-access': 'true'
+        },
+        body: JSON.stringify({
+          model,
+          max_tokens: 1024,
+          system,
+          messages: [{ role: 'user', content: user }]
+        }),
+        signal: controller.signal
+      });
+      if (!res.ok) throw new Error(await errText(res));
+      const d = await res.json();
+      return (d.content || []).filter(b => b.type === 'text').map(b => b.text).join('\n');
+    }
 
-  if (provider === 'google') {
-    const url = `/api/google/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`;
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: system }] },
-        contents: [{ role: 'user', parts: [{ text: user }] }],
-        generationConfig: { temperature: 0.2 }
-      })
-    });
-    if (!res.ok) throw new Error(await errText(res));
-    const d = await res.json();
-    return (d.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('') || '';
-  }
+    if (provider === 'openai') {
+      const res = await fetch('/api/openai/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'Authorization': 'Bearer ' + key
+        },
+        body: JSON.stringify({
+          model,
+          messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
+          temperature: 0.2
+        }),
+        signal: controller.signal
+      });
+      if (!res.ok) throw new Error(await errText(res));
+      const d = await res.json();
+      return d.choices?.[0]?.message?.content || '';
+    }
 
-  if (provider === 'openrouter') {
-    const res = await fetch('/api/openrouter/api/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        'Authorization': 'Bearer ' + key,
-        'X-Title': 'PLG IDE'
-      },
-      body: JSON.stringify({
-        model,
-        messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
-        temperature: 0.2
-      })
-    });
-    if (!res.ok) throw new Error(await errText(res));
-    const d = await res.json();
-    return d.choices?.[0]?.message?.content || '';
-  }
+    if (provider === 'google') {
+      const url = `/api/google/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`;
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: system }] },
+          contents: [{ role: 'user', parts: [{ text: user }] }],
+          generationConfig: { temperature: 0.2 }
+        }),
+        signal: controller.signal
+      });
+      if (!res.ok) throw new Error(await errText(res));
+      const d = await res.json();
+      return (d.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('') || '';
+    }
 
-  throw new Error('Unknown AI API Provider');
+    if (provider === 'openrouter') {
+      const res = await fetch('/api/openrouter/api/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'Authorization': 'Bearer ' + key,
+          'X-Title': 'PLG IDE'
+        },
+        body: JSON.stringify({
+          model,
+          messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
+          temperature: 0.2
+        }),
+        signal: controller.signal
+      });
+      if (!res.ok) throw new Error(await errText(res));
+      const d = await res.json();
+      return d.choices?.[0]?.message?.content || '';
+    }
+
+    throw new Error('Unknown AI API Provider');
+  } finally {
+    clearTimeout(timeoutId);
+  }
 }
 
 async function errText(res) {
@@ -695,7 +710,7 @@ export async function compileGraph(nodes, edges, settings) {
   let activeNegative = '';
 
   const fileNode = nodes.find(n => n.type === 'fileNode');
-  const gates = nodes.filter(n => ['and', 'or', 'not', 'askQuestion', 'answerQuestions'].includes(n.type));
+  const gates = nodes.filter(n => ['and', 'or', 'not', 'askQuestion', 'answerQuestions', 'promptConcat', 'promptToFile', 'ifGate', 'weightGate', 'templateGate', 'validateGate'].includes(n.type));
 
   if (!fileNode) {
     throw new Error('Missing File Node: Please add a File Node as the single source of truth.');
@@ -1024,6 +1039,7 @@ export async function compileGraph(nodes, edges, settings) {
                 const regex = new RegExp('\\b' + escapedTerm + '\\b', 'gi');
                 if (regex.test(corrected)) {
                   // Correct exact casing
+                  regex.lastIndex = 0;
                   corrected = corrected.replace(regex, term);
                   // Extract rule description
                   if (desc && desc.length > 5) {
@@ -1066,6 +1082,175 @@ export async function compileGraph(nodes, edges, settings) {
           statusType = 'info';
           statusLabel = 'ok';
         }
+      }
+      // ----------------- IF GATE LOGIC -----------------
+      else if (g.type === 'ifGate') {
+        const conditionText = (promptInput(nodes, edges, gid, 'condition', gateStates) || '').trim();
+        let result = false;
+        let reason = '';
+        
+        if (settings.mode === 'ai') {
+          const system = `You are the dynamic conditional evaluator for an "IF Gate" inside a visual prompt-building IDE.
+Your job is to read the compiled positive prompt baseline, analyze it against a specific conditional requirement, and determine if the condition is met.
+You must respond with STRICT JSON: {"result": true or false, "reason": "A brief explanation of your evaluation"}`;
+          const user = `Baseline Prompt:\n"${activePositive || '(empty)'}"\n\nCondition to check:\n"${conditionText || '(none)'}"\n\nReturn JSON:`;
+          const raw = await callAI(system, user, settings);
+          const json = extractJson(raw);
+          if (json && json.result !== undefined) {
+            result = !!json.result;
+            reason = json.reason || '';
+          } else {
+            result = false;
+            reason = 'AI evaluation failed';
+          }
+        } else {
+          // Rule-based check
+          if (conditionText) {
+            result = activePositive.toLowerCase().includes(conditionText.toLowerCase());
+            reason = result 
+              ? `Lexical match: baseline contains "${conditionText}"`
+              : `Lexical mismatch: baseline does not contain "${conditionText}"`;
+          } else {
+            result = false;
+            reason = 'No condition connected or specified';
+          }
+        }
+        
+        const thenState = result ? { positive: activePositive, negative: activeNegative } : { positive: '', negative: '' };
+        const elseState = !result ? { positive: activePositive, negative: activeNegative } : { positive: '', negative: '' };
+        
+        gateStates[gid] = {
+          then: thenState,
+          else: elseState,
+          positive: result ? activePositive : '',
+          negative: result ? activeNegative : '',
+          result,
+          reason
+        };
+        
+        traceDesc = `[Conditional IF Gate Evaluator]\nCondition: "${conditionText || '(none)'}"\nEvaluation: ${result ? 'TRUE' : 'FALSE'} (${reason})\nRouted baseline flow to ${result ? 'THEN' : 'ELSE'} branch.`;
+        statusType = settings.mode === 'ai' ? 'ai' : 'info';
+        statusLabel = 'ok';
+      }
+      // ----------------- WEIGHT GATE LOGIC -----------------
+      else if (g.type === 'weightGate') {
+        const inputPrompt = (promptInput(nodes, edges, gid, 'prompt', gateStates) || g.data?.text || '').trim();
+        const weight = g.data?.weight !== undefined ? parseFloat(g.data.weight) : 1.0;
+        let weightedPrompt = '';
+        
+        if (inputPrompt) {
+          if (settings.mode === 'ai') {
+            const system = `You are a prompt weighting compiler. Apply a semantic weight modifier of ${weight.toFixed(1)} to the given prompt fragment.
+- For high weights (>1.0), rephrase the prompt fragment to be extremely prominent, highly detailed, visually striking, and descriptive, emphasizing its importance in a commanding direct visual tone.
+- For low weights (<1.0), rephrase it to be subtle, soft, backgrounded, secondary, or less prominent.
+- For normal weights (~1.0), optimize it slightly for clarity while maintaining its original strength.
+Speak strictly in a directive, visual commanding tone. Respond with ONLY the compiled weighted prompt text, no quotes, no markdown, no extra commentary.`;
+            const user = `Prompt fragment to weight:\n"${inputPrompt}"\n\nApply weight: ${weight.toFixed(1)}\n\nReturn compiled prompt:`;
+            const raw = await callAI(system, user, settings);
+            weightedPrompt = (raw || '').trim();
+          } else {
+            // Rule-based weight syntax: (prompt:weight)
+            weightedPrompt = weight === 1.0 ? inputPrompt : `(${inputPrompt}:${weight.toFixed(1)})`;
+          }
+        }
+        
+        gateStates[gid] = { positive: weightedPrompt, negative: '' };
+        traceDesc = `[Semantic Weight Gate]\nInput Fragment: "${inputPrompt || '(empty)'}"\nMultiplier: ${weight.toFixed(1)}\nWeighted Output:\n"${weightedPrompt}"`;
+        statusType = settings.mode === 'ai' ? 'ai' : 'info';
+        statusLabel = 'ok';
+      }
+      // ----------------- TEMPLATE GATE LOGIC -----------------
+      else if (g.type === 'templateGate') {
+        const template = g.data?.template || 'midjourney';
+        let templatedPos = activePositive;
+        let templatedNeg = activeNegative;
+        
+        if (settings.mode === 'ai') {
+          const system = `You are an expert prompt compiler and visual director. Your task is to take the positive prompt compiled so far and rephrase/wrap it strictly following the visual style, syntax rules, and optimal structuring guidelines of the selected AI engine: "${template.toUpperCase()}".
+Ensure you write in a highly directive visual commanding tone (e.g. 'Depict...', 'Render...'), speaking directly to the downstream AI generator. Avoid any conversational phrases or document-referencing meta-text. Speak strictly as a director. Output ONLY the beautifully compiled prompt, no quotes, no markdown, no conversational commentary.`;
+          const user = `Baseline Positive Prompt:\n"${activePositive || '(empty)'}"\n\nTemplate Engine selected: ${template}\n\nReturn compiled prompt:`;
+          const raw = await callAI(system, user, settings);
+          templatedPos = (raw || '').trim();
+        } else {
+          // Rule-based template formatting
+          if (template === 'midjourney') {
+            templatedPos = activePositive ? `${activePositive}, cinematic, highly detailed, 8k resolution, photorealistic, photorealism style --ar 16:9 --v 6.0` : 'cinematic landscape, highly detailed --ar 16:9 --v 6.0';
+          } else if (template === 'stable-diffusion') {
+            templatedPos = activePositive ? `masterpiece, highly detailed, sharp focus, 8k, photorealistic, ${activePositive}` : 'masterpiece, highly detailed, sharp focus, 8k';
+            templatedNeg = templatedNeg ? `${templatedNeg}, lowres, bad anatomy, bad hands, text, error, missing fingers, extra digit, fewer digits, cropped, worst quality, low quality` : 'lowres, bad anatomy, bad hands, text, error, missing fingers, extra digit, fewer digits, cropped, worst quality, low quality';
+          } else if (template === 'dall-e') {
+            templatedPos = activePositive ? `A high-quality rendering of ${activePositive}, captured with realistic lighting and texture details.` : 'A high-quality realistic rendering.';
+          } else if (template === 'code') {
+            templatedPos = activePositive ? `\`\`\`\n// Task Description\n${activePositive}\n\`\`\`` : '\`\`\`\n// Code Task\n\`\`\`';
+          }
+        }
+        
+        gateStates[gid] = { positive: templatedPos, negative: templatedNeg };
+        activePositive = templatedPos;
+        activeNegative = templatedNeg;
+        
+        traceDesc = `[Aesthetic Template Gate]\nEngine Mapped: ${template.toUpperCase()}\nTemphrased Positive Output:\n"${templatedPos}"`;
+        statusType = settings.mode === 'ai' ? 'ai' : 'info';
+        statusLabel = 'ok';
+      }
+      // ----------------- VALIDATE GATE LOGIC -----------------
+      else if (g.type === 'validateGate') {
+        let report = '';
+        
+        if (settings.mode === 'ai') {
+          const system = `You are a principal prompt diagnostic validator. Perform a strict quality check on the compiled prompt: check for contradictions, clichés, redundant terms, clarity, and alignment with memory.
+Organize your response into a beautiful, premium Markdown report with these HSL sections:
+
+# 🔍 PROMPT DIAGNOSTIC REPORT
+
+## 🟢 STATUS: [PASSED / WARNING / CRITICAL]
+
+## 🛠️ ISSUES DETECTED
+- [Issue 1 detail or "None"]
+- [Issue 2 detail or "None"]
+
+## 💡 RECOMMENDATIONS FOR IMPROVEMENT
+- [Recommendation 1 or "Prompt is highly optimized."]
+- [Recommendation 2]
+
+Write in a highly technical and professional tone. Respond with ONLY the Markdown report text, no introductory commentary, no quotes.`;
+          const user = `Compiled Prompt to Validate:\n"${activePositive || '(empty)'}"\n\nReturn diagnostic Markdown report:`;
+          const raw = await callAI(system, user, settings);
+          report = (raw || '').trim();
+        } else {
+          // Rule-based diagnostic report
+          const warnings = [];
+          const recs = [];
+          
+          if (!activePositive || activePositive.trim().length < 10) {
+            warnings.push("Baseline positive prompt is extremely short or empty.");
+            recs.push("Add detailed subject, environment, lighting, or style components.");
+          } else {
+            // Check conflicts
+            for (const [a, b] of CONFLICTS) {
+              if (hasTerm(activePositive, a) && hasTerm(activePositive, b)) {
+                warnings.push(`Potential semantic conflict: baseline contains both "${a}" and "${b}".`);
+                recs.push(`Remove one of the conflicting terms ("${a}" or "${b}") to prevent chaotic generation output.`);
+              }
+            }
+          }
+          
+          const status = warnings.length > 0 ? 'WARNING' : 'PASSED';
+          report = `# 🔍 PROMPT DIAGNOSTIC REPORT
+
+## 🟢 STATUS: ${status}
+
+## 🛠️ ISSUES DETECTED
+${warnings.length > 0 ? warnings.map(w => `- ${w}`).join('\n') : '- No semantic contradictions or quality issues auto-detected.'}
+
+## 💡 RECOMMENDATIONS FOR IMPROVEMENT
+${recs.length > 0 ? recs.map(r => `- ${r}`).join('\n') : '- Prompt is syntactically clean and prioritized.'}`;
+        }
+        
+        gateStates[gid] = { positive: activePositive, negative: activeNegative, report };
+        traceDesc = `[Structural Validation Gate]\nCompleted semantic and syntactic quality checks. Validation report generated.`;
+        statusType = settings.mode === 'ai' ? 'ai' : 'info';
+        statusLabel = 'ok';
       }
       // ----------------- PROMPT CONCAT LOGIC -----------------
       else if (g.type === 'promptConcat') {
@@ -1202,6 +1387,69 @@ export async function compileGraph(nodes, edges, settings) {
         activePositive = promptVal;
         activeNegative = '';
         gateStates[gid] = { ...(gateStates[gid] || {}), positive: activePositive, negative: activeNegative };
+      } else if (g.type === 'ifGate') {
+        const conditionText = (promptInput(nodes, edges, gid, 'condition', gateStates) || '').trim();
+        let result = false;
+        if (conditionText) {
+          result = activePositive.toLowerCase().includes(conditionText.toLowerCase());
+        }
+        const thenState = result ? { positive: activePositive, negative: activeNegative } : { positive: '', negative: '' };
+        const elseState = !result ? { positive: activePositive, negative: activeNegative } : { positive: '', negative: '' };
+        gateStates[gid] = {
+          then: thenState,
+          else: elseState,
+          positive: result ? activePositive : '',
+          negative: result ? activeNegative : '',
+          result,
+          reason: `Lexical fallback match check: ${result}`
+        };
+      } else if (g.type === 'weightGate') {
+        const inputPrompt = (promptInput(nodes, edges, gid, 'prompt', gateStates) || g.data?.text || '').trim();
+        const weight = g.data?.weight !== undefined ? parseFloat(g.data.weight) : 1.0;
+        const weightedPrompt = weight === 1.0 ? inputPrompt : `(${inputPrompt}:${weight.toFixed(1)})`;
+        gateStates[gid] = { positive: weightedPrompt, negative: '' };
+      } else if (g.type === 'templateGate') {
+        const template = g.data?.template || 'midjourney';
+        let templatedPos = activePositive;
+        let templatedNeg = activeNegative;
+        if (template === 'midjourney') {
+          templatedPos = activePositive ? `${activePositive}, cinematic, highly detailed, 8k resolution, photorealistic, photorealism style --ar 16:9 --v 6.0` : 'cinematic landscape, highly detailed --ar 16:9 --v 6.0';
+        } else if (template === 'stable-diffusion') {
+          templatedPos = activePositive ? `masterpiece, highly detailed, sharp focus, 8k, photorealistic, ${activePositive}` : 'masterpiece, highly detailed, sharp focus, 8k';
+          templatedNeg = templatedNeg ? `${templatedNeg}, lowres, bad anatomy, bad hands, text, error, missing fingers, extra digit, fewer digits, cropped, worst quality, low quality` : 'lowres, bad anatomy, bad hands, text, error, missing fingers, extra digit, fewer digits, cropped, worst quality, low quality';
+        } else if (template === 'dall-e') {
+          templatedPos = activePositive ? `A high-quality rendering of ${activePositive}, captured with realistic lighting and texture details.` : 'A high-quality realistic rendering.';
+        } else if (template === 'code') {
+          templatedPos = activePositive ? `\`\`\`\n// Task Description\n${activePositive}\n\`\`\`` : '\`\`\`\n// Code Task\n\`\`\`';
+        }
+        gateStates[gid] = { positive: templatedPos, negative: templatedNeg };
+        activePositive = templatedPos;
+        activeNegative = templatedNeg;
+      } else if (g.type === 'validateGate') {
+        const warnings = [];
+        const recs = [];
+        if (!activePositive || activePositive.trim().length < 10) {
+          warnings.push("Baseline positive prompt is extremely short or empty.");
+          recs.push("Add detailed subject, environment, lighting, or style components.");
+        } else {
+          for (const [a, b] of CONFLICTS) {
+            if (hasTerm(activePositive, a) && hasTerm(activePositive, b)) {
+              warnings.push(`Potential semantic conflict: baseline contains both "${a}" and "${b}".`);
+              recs.push(`Remove one of the conflicting terms ("${a}" or "${b}") to prevent chaotic generation output.`);
+            }
+          }
+        }
+        const status = warnings.length > 0 ? 'WARNING' : 'PASSED';
+        const report = `# 🔍 PROMPT DIAGNOSTIC REPORT
+
+## 🟢 STATUS: ${status}
+
+## 🛠️ ISSUES DETECTED
+${warnings.length > 0 ? warnings.map(w => `- ${w}`).join('\n') : '- No semantic contradictions or quality issues auto-detected.'}
+
+## 💡 RECOMMENDATIONS FOR IMPROVEMENT
+${recs.length > 0 ? recs.map(r => `- ${r}`).join('\n') : '- Prompt is syntactically clean and prioritized.'}`;
+        gateStates[gid] = { positive: activePositive, negative: activeNegative, report };
       } else if (g.type === 'contextMemory') {
         const memoryContent = g.data?.extractedMemory || '';
         if (activePositive && memoryContent) {
@@ -1224,6 +1472,7 @@ export async function compileGraph(nodes, edges, settings) {
               const escapedTerm = term.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&');
               const regex = new RegExp('\\b' + escapedTerm + '\\b', 'gi');
               if (regex.test(corrected)) {
+                regex.lastIndex = 0;
                 corrected = corrected.replace(regex, term);
                 if (desc && desc.length > 5 && !corrected.toLowerCase().includes(desc.toLowerCase())) {
                   enrichedAdditions.push(`Enforce ${term}: ${desc}.`);
@@ -1370,7 +1619,7 @@ export async function compileGraph(nodes, edges, settings) {
 
   // 4. Offline Context Memory Verification Phase
   let verifiedTerms = [];
-  const memoryContent = getMemoryInput(nodes);
+  const memoryContent = getMemoryInput(nodes, edges, '');
   if (memoryContent) {
     const matches = memoryContent.match(/`([^`]+)`|\*\*([^*]+)\*\*/g) || [];
     const extractedTerms = matches.map(m => m.replace(/[`*]/g, '').trim()).filter(Boolean);

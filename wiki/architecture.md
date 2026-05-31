@@ -19,23 +19,36 @@ The application coordinates data changes in a single active React component ([Ap
 ### Visual Core Specifications
 *   **Persistent Workspaces**: The workspace automatically serializes the full visual layout (node coordinates, fields, connected edges) to LocalStorage under the key `plg_last_project`.
 *   **Color-Coded Handles**: Ports represent strict data types:
-    *   `var(--file)`: File Baselines (Grey/Silver).
+    *   `var(--file)`: File Baselines (Amber/Orange).
     *   `var(--prompt)`: Raw prompt fragments (Light Blue/Cyan).
-    *   `#fb923c`: Clarifying questions list arrays (Orange).
+    *   `#ec4899`: Clarifying questions list arrays (Hot Pink).
+    *   `var(--memory)`: Workspace context ledger definitions (Purple).
 
 ---
 
 ## 2. Topological Dependency Sorting
 
-Because prompt logic circuits are directed graphs, the compiler must resolve the topological execution sequence before evaluating logic gates. This ensures that upstream dependencies (like a Prompt Concat operator) complete execution before the downstream gate (like an AND gate) runs.
+Because prompt logic circuits are directed graphs, the compiler must resolve the topological execution sequence before evaluating logic gates. This ensures that upstream dependencies (like a Prompt Concat operator or a WEIGHT fragment modifier) complete execution before the downstream gate (like an AND gate) runs.
 
-This sequence is computed via `buildExecutionOrder(nodes, edges)` inside [semanticCompiler.js](file:///c:/Users/jadam/Desktop/PLG/src/compiler/semanticCompiler.js):
+This sequence is computed via `buildExecutionOrder(nodes, edges)` inside [semanticCompiler.js](file:///c:/Users/jadam/Desktop/PLG/src/compiler/semanticCompiler.js).
+
+### Global Exclusion of `contextMemory` Node
+> [!IMPORTANT]
+> **Global Context Exemption**: The `contextMemory` node (Memory Bank) is **strictly excluded** from the topological sorting order. Because Context Memory represents a canvas-wide workspace background provider (delivering rules, casing invariants, schemas, and templates globally to all stages), it is parsed and compiled *prior* to executing the sequential graph logic pipeline. It does not possess file-compatible streaming handles and does not depend on upstream gate execution.
+
+### Sorting Implementation with Conditional Routing & New Gates
+The sorter supports conditional routing branches (`then` and `else` source handles) and resolves dependencies recursively across the expanded lists of logic operators:
 
 ```javascript
 export function buildExecutionOrder(nodes, edges) {
-  const gates = nodes.filter(n => ['and', 'or', 'not', 'askQuestion', 'answerQuestions', 'promptConcat', 'promptToFile'].includes(n.type));
+  // 1. Gather all sequential execution gates (excluding contextMemory)
+  const gates = nodes.filter(n => [
+    'and', 'or', 'not', 'askQuestion', 'answerQuestions', 
+    'promptConcat', 'promptToFile', 'ifGate', 'weightGate', 
+    'templateGate', 'validateGate'
+  ].includes(n.type));
   
-  // Traces upstream gate dependencies recursively along file, prompt, and questions lines
+  // 2. Traces upstream dependencies recursively along file, prompt, questions, then/else handles
   ...
   
   const order = [];
@@ -64,7 +77,7 @@ export function buildExecutionOrder(nodes, edges) {
 }
 ```
 
-This depth-first-search topological sorter guarantees that **Directed Acyclic Graph (DAG)** boundaries are respected, throwing away cycles silently to prevent browser execution hang-ups.
+This depth-first-search topological sorter guarantees that **Directed Acyclic Graph (DAG)** boundaries are respected, cleanly tracing conditional true/false branches while ignoring circular loops.
 
 ---
 

@@ -1,6 +1,6 @@
 import React, { memo } from 'react';
 import { Handle, Position } from '@xyflow/react';
-import { FileText, Type, Trash2, HelpCircle, CheckSquare, Brain, Database, UploadCloud, X, FileCode } from 'lucide-react';
+import { FileText, Type, Trash2, HelpCircle, CheckSquare, Brain, Database, UploadCloud, X, FileCode, Split, Sliders, Layout, ShieldAlert } from 'lucide-react';
 
 // Custom Delete Button for Header
 const NodeHeader = ({ title, sub, accent, icon: Icon, onDelete }) => (
@@ -480,8 +480,16 @@ export const AskQuestionNode = memo(({ id, data, selected }) => {
         position={Position.Left}
         id="file"
         className="file"
-        style={{ top: '50%' }}
+        style={{ top: '35%' }}
         title="Input File State"
+      />
+      <Handle
+        type="target"
+        position={Position.Left}
+        id="questions"
+        className="questions"
+        style={{ top: '65%' }}
+        title="Upstream Questions List"
       />
       {/* Source Handles */}
       <Handle
@@ -552,9 +560,17 @@ export const AnswerQuestionsNode = memo(({ id, data, selected }) => {
       <Handle
         type="target"
         position={Position.Left}
+        id="file"
+        className="file"
+        style={{ top: '35%' }}
+        title="Input Compiled File Stream"
+      />
+      <Handle
+        type="target"
+        position={Position.Left}
         id="questions"
         className="questions"
-        style={{ top: '50%' }}
+        style={{ top: '65%' }}
         title="Clarifying Questions List"
       />
 
@@ -870,6 +886,254 @@ export const ContextMemoryNode = memo(({ id, data, selected }) => {
   );
 });
 
+// IF Gate Node Component
+export const IFNode = memo(({ id, data, selected }) => {
+  const onDelete = data.onDeleteNode || (() => {});
+
+  return (
+    <div className={`rf-node ${selected ? 'selected' : ''}`} style={{ '--accent': '#a855f7' }}>
+      <NodeHeader 
+        title="IF Gate" 
+        sub="conditional route" 
+        accent="#a855f7" 
+        icon={Split}
+        onDelete={onDelete}
+      />
+      <div className="rf-node-body">
+        <div className="gate-desc">
+          Evaluates <b>condition</b> against <b>file</b> baseline ➜ routes to <b>then</b> or <b>else</b>.
+        </div>
+      </div>
+      {/* Target Handles */}
+      <Handle
+        type="target"
+        position={Position.Left}
+        id="file"
+        className="file"
+        style={{ top: '35%' }}
+        title="Input File State"
+      />
+      <Handle
+        type="target"
+        position={Position.Left}
+        id="condition"
+        className="prompt"
+        style={{ top: '65%' }}
+        title="Evaluation Condition"
+      />
+
+      {/* Source Handles */}
+      <Handle
+        type="source"
+        position={Position.Right}
+        id="then"
+        className="file"
+        style={{ top: '35%' }}
+        title="THEN (True) Branch"
+      />
+      <Handle
+        type="source"
+        position={Position.Right}
+        id="else"
+        className="file"
+        style={{ top: '65%' }}
+        title="ELSE (False) Branch"
+      />
+    </div>
+  );
+});
+
+// WEIGHT Node Component
+export const WEIGHTNode = memo(({ id, data, selected }) => {
+  const onDelete = data.onDeleteNode || (() => {});
+  const weight = data.weight !== undefined ? data.weight : 1.0;
+
+  return (
+    <div className={`rf-node ${selected ? 'selected' : ''}`} style={{ '--accent': '#f59e0b', width: '220px' }}>
+      <NodeHeader 
+        title="WEIGHT Node" 
+        sub="emphasis" 
+        accent="#f59e0b" 
+        icon={Sliders}
+        onDelete={onDelete}
+      />
+      <div className="rf-node-body" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+        <div className="gate-desc">
+          Applies a weight modifier to the prompt fragment.
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid var(--line)', paddingBottom: '6px' }}>
+          <span style={{ fontSize: '11px', color: 'var(--txt-dim)' }}>Factor:</span>
+          <span style={{ fontSize: '11.5px', fontFamily: 'var(--mono)', fontWeight: '700', color: '#f59e0b' }}>
+            {weight.toFixed(1)}x
+          </span>
+        </div>
+        <input 
+          type="range"
+          min="0.1"
+          max="3.0"
+          step="0.1"
+          value={weight}
+          onChange={(e) => {
+            const val = parseFloat(e.target.value) || 1.0;
+            data.onChangeWeight?.(id, val);
+          }}
+          className="nodrag"
+          style={{ width: '100%', accentColor: '#f59e0b' }}
+        />
+      </div>
+      {/* Target Handles */}
+      <Handle
+        type="target"
+        position={Position.Left}
+        id="prompt"
+        className="prompt"
+        style={{ top: '50%' }}
+        title="Input Prompt Fragment"
+      />
+      {/* Source Handles */}
+      <Handle
+        type="source"
+        position={Position.Right}
+        id="out"
+        className="prompt"
+        style={{ top: '50%' }}
+        title="Weighted Output"
+      />
+    </div>
+  );
+});
+
+// TEMPLATE Node Component
+export const TEMPLATENode = memo(({ id, data, selected }) => {
+  const onDelete = data.onDeleteNode || (() => {});
+  const template = data.template || 'midjourney';
+
+  return (
+    <div className={`rf-node ${selected ? 'selected' : ''}`} style={{ '--accent': '#f97316', width: '200px' }}>
+      <NodeHeader 
+        title="TEMPLATE Node" 
+        sub="wrap prompt" 
+        accent="#f97316" 
+        icon={Layout}
+        onDelete={onDelete}
+      />
+      <div className="rf-node-body" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+        <div className="gate-desc">
+          Formats prompt baseline using engine guidelines.
+        </div>
+        <select 
+          value={template}
+          onChange={(e) => {
+            data.onChangeTemplate?.(id, e.target.value);
+          }}
+          className="nodrag"
+          style={{
+            width: '100%',
+            background: 'var(--bg)',
+            border: '1px solid var(--line)',
+            borderRadius: '6px',
+            color: 'var(--txt)',
+            fontSize: '11px',
+            padding: '4px 6px',
+            fontWeight: '600'
+          }}
+        >
+          <option value="midjourney">🎨 Midjourney</option>
+          <option value="stable-diffusion">🚀 Stable Diffusion</option>
+          <option value="dall-e">🔮 DALL-E</option>
+          <option value="code">💻 Code Specification</option>
+        </select>
+      </div>
+      {/* Target Handles */}
+      <Handle
+        type="target"
+        position={Position.Left}
+        id="file"
+        className="file"
+        style={{ top: '50%' }}
+        title="Input File Stream"
+      />
+      {/* Source Handles */}
+      <Handle
+        type="source"
+        position={Position.Right}
+        id="file"
+        className="file"
+        style={{ top: '50%' }}
+        title="Templated Output Stream"
+      />
+    </div>
+  );
+});
+
+// VALIDATE Node Component
+export const VALIDATENode = memo(({ id, data, selected }) => {
+  const onDelete = data.onDeleteNode || (() => {});
+  const report = data.report || 'Run compilation to generate diagnostic report...';
+
+  return (
+    <div className={`rf-node ${selected ? 'selected' : ''}`} style={{ '--accent': '#06b6d4', width: '300px' }}>
+      <NodeHeader 
+        title="VALIDATE Node" 
+        sub="diagnostic lint" 
+        accent="#06b6d4" 
+        icon={ShieldAlert}
+        onDelete={onDelete}
+      />
+      <div className="rf-node-body" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+        <div style={{ fontSize: '10px', textTransform: 'uppercase', color: 'var(--txt-dim)', fontWeight: '600' }}>
+          Diagnostic Log:
+        </div>
+        <div 
+          className="nodrag"
+          style={{ 
+            background: 'var(--bg)', 
+            border: '1px solid var(--line)', 
+            borderRadius: '6px', 
+            padding: '8px', 
+            fontSize: '10.5px', 
+            fontFamily: 'var(--mono)', 
+            minHeight: '80px', 
+            maxHeight: '160px', 
+            overflowY: 'auto',
+            whiteSpace: 'pre-wrap',
+            color: data.report ? 'var(--txt)' : 'var(--txt-faint)',
+            lineHeight: '1.4'
+          }}
+        >
+          {report}
+        </div>
+      </div>
+      {/* Target Handles */}
+      <Handle
+        type="target"
+        position={Position.Left}
+        id="file"
+        className="file"
+        style={{ top: '50%' }}
+        title="Input File Stream"
+      />
+      {/* Source Handles */}
+      <Handle
+        type="source"
+        position={Position.Right}
+        id="file"
+        className="file"
+        style={{ top: '35%' }}
+        title="Forwarded File Stream"
+      />
+      <Handle
+        type="source"
+        position={Position.Right}
+        id="report"
+        className="prompt"
+        style={{ top: '65%' }}
+        title="Lint Report Text Output"
+      />
+    </div>
+  );
+});
+
 // Pack custom node types for React Flow registry
 export const nodeTypes = {
   fileNode: FileNode,
@@ -884,4 +1148,8 @@ export const nodeTypes = {
   promptConcat: PromptConcatNode,
   promptToFile: PromptToFileNode,
   contextMemory: ContextMemoryNode,
+  ifGate: IFNode,
+  weightGate: WEIGHTNode,
+  templateGate: TEMPLATENode,
+  validateGate: VALIDATENode,
 };

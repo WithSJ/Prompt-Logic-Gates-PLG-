@@ -39,6 +39,13 @@ function PLGApp() {
   const [nodes, setNodes, onNodesChange] = useNodesState([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState([]);
   const [isInitialLoadDone, setIsInitialLoadDone] = useState(false);
+  const [isGeneratingGraph, setIsGeneratingGraph] = useState(false);
+  const [generationStatus, setGenerationStatus] = useState('');
+
+  const executeGraphGeneration = useCallback(() => {
+    setIsGeneratingGraph(false);
+    setGenerationStatus('');
+  }, []);
 
   const nodesRef = useRef(nodes);
   useEffect(() => {
@@ -203,7 +210,7 @@ function PLGApp() {
       },
       onRephrasePrompt: async (id, currentText) => {
         if (!currentText || !currentText.trim()) {
-          showToast('Cannot rephrase empty prompt text', 'error');
+          showToast('Cannot rephrase empty prompt text', 'err');
           return;
         }
         
@@ -236,7 +243,7 @@ Follow these strict instructions:
           showToast('Prompt rephrased successfully', 'ok');
         } catch (err) {
           console.error("Rephrasing failed: ", err);
-          showToast('AI Rephrasing failed. Using offline fallback.', 'error');
+          showToast('AI Rephrasing failed. Using offline fallback.', 'err');
           setNodes((nds) => nds.map((n) => n.id === id ? { ...n, data: { ...n.data, isRephrasing: false } } : n));
         }
       },
@@ -257,6 +264,20 @@ Follow these strict instructions:
       },
       onChangeNumInputs: (id, count) => {
         setNodes((nds) => nds.map((n) => n.id === id ? { ...n, data: { ...n.data, numInputs: count } } : n));
+        // Clean up orphaned edges connected to promptConcat inputs that no longer exist (BUG-12)
+        setEdges((eds) => eds.filter((edge) => {
+          if (edge.target === id && edge.targetHandle && edge.targetHandle.startsWith('p')) {
+            const index = parseInt(edge.targetHandle.slice(1), 10);
+            return index < count;
+          }
+          return true;
+        }));
+      },
+      onChangeWeight: (id, val) => {
+        setNodes((nds) => nds.map((n) => n.id === id ? { ...n, data: { ...n.data, weight: val } } : n));
+      },
+      onChangeTemplate: (id, val) => {
+        setNodes((nds) => nds.map((n) => n.id === id ? { ...n, data: { ...n.data, template: val } } : n));
       },
       onChangeMemoryText: (id, txt) => {
         setNodes((nds) => nds.map((n) => n.id === id ? { ...n, data: { ...n.data, extractedMemory: txt } } : n));
@@ -282,10 +303,16 @@ Follow these strict instructions:
                 content: e.target.result
               });
             };
+            reader.onerror = () => {
+              resolve(null); // prevent Promise.all hanging (BUG-15)
+            };
+            reader.onabort = () => {
+              resolve(null); // prevent Promise.all hanging (BUG-15)
+            };
             reader.readAsText(file);
           });
         });
-        const loadedFiles = await Promise.all(readPromises);
+        const loadedFiles = (await Promise.all(readPromises)).filter(Boolean);
         setNodes((nds) => nds.map((n) => {
           if (n.id === id) {
             const currentFiles = n.data.files || [];
@@ -751,7 +778,10 @@ ${rulesMd}
         compiledNegative: data.compiledNegative,
         files: data.files,
         extractedMemory: data.extractedMemory,
-        enabled: data.enabled
+        enabled: data.enabled,
+        weight: data.weight,
+        template: data.template,
+        report: data.report
       }
     }));
 
@@ -854,6 +884,17 @@ ${rulesMd}
           };
         }
 
+        if (n.type === 'validateGate') {
+          const rep = result.gateStates[n.id]?.report || 'No diagnostic errors found.';
+          return {
+            ...n,
+            data: {
+              ...n.data,
+              report: rep
+            }
+          };
+        }
+
         return n;
       }));
 
@@ -916,7 +957,11 @@ ${rulesMd}
         numQuestions: data.numQuestions,
         numInputs: data.numInputs,
         files: data.files,
-        extractedMemory: data.extractedMemory
+        extractedMemory: data.extractedMemory,
+        enabled: data.enabled,
+        weight: data.weight,
+        template: data.template,
+        report: data.report
       }
     }));
 
@@ -1377,6 +1422,91 @@ ${rulesMd}
               <div className="meta">
                 <div className="t">Provide Answers</div>
                 <div className="d">Answer AI to refine prompt</div>
+              </div>
+            </div>
+
+            <div className="pal-h">Advanced Gates</div>
+            <div 
+              className="pnode" 
+              draggable 
+              onDragStart={(e) => onDragStart(e, 'ifGate')}
+              onClick={() => {
+                const id = `if_${Date.now()}`;
+                setNodes((nds) => nds.concat({
+                  id, type: 'ifGate',
+                  position: { x: 100 + Math.random() * 80, y: 150 + Math.random() * 80 },
+                  data: { ...bindNodeCallbacks(id, 'ifGate') }
+                }));
+              }}
+              style={{ '--accent': '#a855f7' }}
+            >
+              <div className="ic">?➜</div>
+              <div className="meta">
+                <div className="t">IF Gate</div>
+                <div className="d">Conditional branch routing</div>
+              </div>
+            </div>
+
+            <div 
+              className="pnode" 
+              draggable 
+              onDragStart={(e) => onDragStart(e, 'weightGate')}
+              onClick={() => {
+                const id = `wg_${Date.now()}`;
+                setNodes((nds) => nds.concat({
+                  id, type: 'weightGate',
+                  position: { x: 100 + Math.random() * 80, y: 150 + Math.random() * 80 },
+                  data: { weight: 1.0, ...bindNodeCallbacks(id, 'weightGate') }
+                }));
+              }}
+              style={{ '--accent': '#f59e0b' }}
+            >
+              <div className="ic">×</div>
+              <div className="meta">
+                <div className="t">WEIGHT Node</div>
+                <div className="d">Emphasis modifier slider</div>
+              </div>
+            </div>
+
+            <div 
+              className="pnode" 
+              draggable 
+              onDragStart={(e) => onDragStart(e, 'templateGate')}
+              onClick={() => {
+                const id = `tg_${Date.now()}`;
+                setNodes((nds) => nds.concat({
+                  id, type: 'templateGate',
+                  position: { x: 100 + Math.random() * 80, y: 150 + Math.random() * 80 },
+                  data: { template: 'midjourney', ...bindNodeCallbacks(id, 'templateGate') }
+                }));
+              }}
+              style={{ '--accent': '#f97316' }}
+            >
+              <div className="ic">🎨</div>
+              <div className="meta">
+                <div className="t">TEMPLATE Node</div>
+                <div className="d">Apply formatting booster</div>
+              </div>
+            </div>
+
+            <div 
+              className="pnode" 
+              draggable 
+              onDragStart={(e) => onDragStart(e, 'validateGate')}
+              onClick={() => {
+                const id = `vg_${Date.now()}`;
+                setNodes((nds) => nds.concat({
+                  id, type: 'validateGate',
+                  position: { x: 100 + Math.random() * 80, y: 150 + Math.random() * 80 },
+                  data: { report: '', ...bindNodeCallbacks(id, 'validateGate') }
+                }));
+              }}
+              style={{ '--accent': '#06b6d4' }}
+            >
+              <div className="ic">✓!</div>
+              <div className="meta">
+                <div className="t">VALIDATE Node</div>
+                <div className="d">Lexical conflict diagnostics</div>
               </div>
             </div>
           </div>

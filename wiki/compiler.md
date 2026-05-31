@@ -183,3 +183,63 @@ The semantic compiler supports three distinct compilation depth settings (Normal
 *   **Offline/Rule-Based Fallback**:
     Outputs a premium visual specifications document in Markdown structure, complete with bulleted category lists for all connected visual nodes, and a dedicated negative directives section.
 
+---
+
+## 5. Multi-Domain Priority Manager & Classifier
+
+To optimize de-confliction and semantic ranking across highly diverse generation tasks (e.g. creating a Midjourney landscape vs. a React component class), the compiler implements a **Priority Manager**.
+
+### A. Core Domains & Weight Matrix
+
+The Priority Manager maintains five distinct semantic domains, each loading its own vocabulary catalog, conflict matrices, and category hierarchies:
+
+1.  **Image (`image`)**: Tailored for cinematic artistic prompts. Prioritizes camera setups, ambient lighting, emotional profiles, and post-processing effects.
+2.  **Code (`code`)**: Tailored for high-fidelity code specifications. Prioritizes syntax rules, parameter casing standards, design patterns, and performance constraints (`perf_rules`).
+3.  **Debug (`debug`)**: Tailored for error diagnosis and logging. Prioritizes diagnostic patterns, stack trace formats, error categories, and testing assertions.
+4.  **Architecture (`architecture`)**: Tailored for system design. Prioritizes dependency structures, interface specifications, structural constraints, and API layouts.
+5.  **GUI (`gui`)**: Tailored for user interface layouts. Prioritizes color tokens (HSL), grid layouts, responsive padding rules, and interaction transitions.
+
+### B. Dynamic Lexical Classifier & Scoring Thresholds
+
+When the compiler's priority schema is set to **Auto Detect (`auto`)**, it executes a lexical classification scan across the positive prompt baseline stream. 
+
+#### Classification Scoring Formula:
+$$\text{Domain Score}_d = \sum_{w \in \text{Stream}} \text{Count}(w) \times \text{Weight}_{d}(w)$$
+
+Where:
+-   $\text{Count}(w)$: Frequency of keyword $w$ in the active prompt stream.
+-   $\text{Weight}_{d}(w)$: Semantic weight parameter mapping keyword $w$ to domain $d$.
+
+#### Decision Thresholds:
+*   The baseline classifier matches tokens against a dynamic keyword database.
+*   **Pivoting Threshold**: If the highest-scoring domain scores $\ge 2$ points, the compiler dynamically swaps the baseline de-confliction matrix and keyword catalogs to the winning domain.
+*   **Tie-Breaking**: If scores are equal, the compiler defaults to the **Image** domain for visual tasks, or **Code** for programming tasks.
+
+---
+
+## 6. AI Memory Aligner & Sync Invariants
+
+When a **Context Memory (Memory Bank)** node is connected and marked active (`enabled: true`), the compiler enforces strict alignment boundaries on all downstream AI gates. The system injects a comprehensive **AI Memory Aligner Prompt** into the LLM system context.
+
+### System Instructions for AI Memory Alignment
+When calling the LLM endpoint, the system automatically appends the following alignment context:
+
+```text
+========================================================================
+CRITICAL INSTRUCTION: STAGE EXPLICIT ALIGNMENT WITH COMPRESSED CONTEXT MEMORY
+========================================================================
+You must strictly align your generated visual prompt with the following active Context Memory Ledger.
+
+[ACTIVE MEMORY LEDGER]
+{extractedMemory}
+
+Strict Sync Invariants:
+1. PRESERVE VARIABLE CASING: You must preserve the letter casing and naming conventions of all indexed code variables (e.g. camelCase, PascalCase, snake_case) with 100% fidelity. Do not alter casing, abbreviations, or symbols.
+2. ADHERE TO SEMANTIC CONSTRAINTS: Respect all aesthetic rules, color palettes, and formatting constraints declared in the style ledger.
+3. PREVENT CONFLICTS: Do not generate concepts that contradict the system rules and invariants listed in the ledger.
+4. UNIFIED INLINE NEGATION: Strip out any obsolete negative prompt elements and replace them with direct inline negation suppression directives.
+========================================================================
+```
+
+This alignment ensures that even in AI Mode, the LLM preserves precise parameter specs, variables, and color tokens defined inside raw workspace files.
+

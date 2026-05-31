@@ -16,9 +16,10 @@ Handles represent strict connection filters in the Visual Flow Editor. Connectin
 
 | Port ID | Stylized Handle CSS Class | Target/Source Data Shape | Connection Color |
 | :--- | :--- | :--- | :--- |
-| `file` | `className="file"` | File Baseline `{ positive: "" }` | Silver / Grey |
+| `file` | `className="file"` | File Baseline `{ positive: "" }` | Amber / Orange |
 | `prompt` | `className="prompt"` | Raw Text String (Fragment) | Cyan / Sky Blue |
-| `questions` | `className="questions"` | Clarifying Questions Array `["Question 1", ...]` | Vibrant Orange |
+| `questions` | `className="questions"` | Clarifying Questions Array `["Question 1", ...]` | Hot Pink `#ec4899` |
+| `memory` | `className="memory"` | Workspace context ledger definitions | Purple `#c084fc` |
 
 ---
 
@@ -155,3 +156,66 @@ Helper nodes translating between Raw Prompt string states and File Baseline stat
 *   **Handles**:
     *   **Target** (Left): `file` - Finalized baseline stream.
     *   **Source** (Right): `file` - Passthrough baseline stream.
+
+---
+
+## 🧠 6. Context Memory & Workspace Alignment
+
+### Context Memory (Memory Bank)
+*   **Unique Identifier**: `contextMemory`
+*   **Role**: Exposes codebase and variables. Serves as a global repository of rules, casing invariants, schemas, and templates loaded directly into the visual workspace.
+*   **Detailed Specifications**: For comprehensive technical schemas and configuration steps, see [[Context Memory](memory.md)].
+*   **Fields**:
+    *   `files`: Dashed drag-and-drop file upload zone supporting `.txt`, `.md`, `.json`, `.html`, `.xml`.
+    *   `extractedMemory`: Real-time text preview displaying the compiled HSL/Obsidian-friendly Workspace Context Ledger.
+*   **Buttons**:
+    *   `ACTIVE/INACTIVE Toggle`: Toggles the global activation status of the Context Memory Bank.
+    *   `Build Context Memory`: Triggers an offline or AI-powered parser that indexes code signatures, parameters, casing invariants, and semantic style guidelines into the ledger.
+*   **Handles**:
+    *   Excluded from topological flow pipelines because it behaves as a global background provider evaluated canvas-wide.
+
+---
+
+## ⚙️ 7. Advanced Compilation Gates
+
+These gates introduce advanced conditional execution routing, inline weighting modifiers, style boilers, and deep lexical conflict checks.
+
+### IF Gate
+*   **Unique Identifier**: `ifGate`
+*   **Role**: Performs dynamic visual routing. Compares the prompt stream against a specific condition, routing the stream along the `then` (true) or `else` (false) branch.
+*   **Handles**:
+    *   **Target** (Left):
+        *   `file` - Primary input baseline stream.
+        *   `condition` (Prompt) - Text fragment or criteria evaluated against the stream.
+    *   **Source** (Right):
+        *   `then` (File) - Routing target when evaluation succeeds.
+        *   `else` (File) - Routing target when evaluation fails.
+
+### WEIGHT Node
+*   **Unique Identifier**: `weightGate`
+*   **Role**: Modifies raw prompt fragments with an emphasis/attenuation weight slider.
+*   **Fields**:
+    *   `weight`: Value slider ranging from `0.1` to `3.0` (Default: `1.0`).
+*   **Handles**:
+    *   **Target** (Left): `prompt` - Raw prompt fragment.
+    *   **Source** (Right): `out` - Weighted prompt fragment formatted as `(fragment:weight)` in rule-mode.
+
+### TEMPLATE Node
+*   **Unique Identifier**: `templateGate`
+*   **Role**: Formats the prompt baseline to match target engine rendering guidelines.
+*   **Fields**:
+    *   `template`: Dropdown selector with options: Midjourney, Stable Diffusion, DALL-E, and Code.
+*   **Handles**:
+    *   **Target** (Left): `file` - Input baseline stream.
+    *   **Source** (Right): `file` - Templated baseline stream holding target-specific booster tokens.
+
+### VALIDATE Node
+*   **Unique Identifier**: `validateGate`
+*   **Role**: Evaluates the prompt stream for overlaps, redundancy, clichés, and style rule conflicts.
+*   **Fields**:
+    *   `report`: Scrollable diagnostic console displaying the generated Markdown lint validation report.
+*   **Handles**:
+    *   **Target** (Left): `file` - Input baseline stream.
+    *   **Source** (Right):
+        *   `file` - Passthrough baseline stream.
+        *   `report` (Prompt) - Emitted validation report text.

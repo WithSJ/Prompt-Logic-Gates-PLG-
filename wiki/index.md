@@ -1,3 +1,8 @@
+---
+category: wiki-concept
+updated: 2026-05-31
+tags: [plg, compiler, reference]
+---
 # Prompt Logic Gates (PLG) - Wiki Index
 
 Welcome to the **Prompt Logic Gates (PLG)** internal knowledge base. This wiki serves as the compiled, structured synthesis of all engineering research, visual programming components, semantic compiler engines, and execution workflows for the PLG IDE.

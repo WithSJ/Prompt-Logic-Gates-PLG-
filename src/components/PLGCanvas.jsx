@@ -35,7 +35,7 @@ export default function PLGCanvas({
     if (connection.source === connection.target) return false;
  
     // 2. Resolve handle types based on handles ID
-    const isSourceFile = connection.sourceHandle === 'file';
+    const isSourceFile = ['file', 'then', 'else'].includes(connection.sourceHandle);
     const isTargetFile = connection.targetHandle === 'file';
     const isSourceQuestions = connection.sourceHandle === 'questions';
     const isTargetQuestions = connection.targetHandle === 'questions';
@@ -57,7 +57,7 @@ export default function PLGCanvas({
   // Connect handler
   const onConnect = useCallback((params) => {
     // Determine edge color based on handle type
-    const isFileEdge = params.sourceHandle === 'file';
+    const isFileEdge = ['file', 'then', 'else'].includes(params.sourceHandle);
     const isQuestionsEdge = params.sourceHandle === 'questions';
     const isMemoryEdge = params.sourceHandle === 'memory';
     const edgeColor = isFileEdge ? 'var(--file)' : isQuestionsEdge ? '#ec4899' : isMemoryEdge ? 'var(--memory)' : 'var(--prompt)';
